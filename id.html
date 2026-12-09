@@ -1,66 +1,52 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ANVESHAN — Digital Event Identity</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ANVESHAN 2026–27 | Digital Identity</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:20px;background:#f1f3f8;color:#172033;font-family:Arial,sans-serif}
-.wrap{max-width:480px;margin:20px auto;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 30px #17203318}
-.banner{width:100%;display:block}.body{padding:22px;text-align:center}
-.kicker{font-size:12px;letter-spacing:2px;color:#6652a5;font-weight:700}
-h1{font-size:25px;margin:8px 0 3px;color:#30205e}.sub{color:#687386;font-size:13px}
-.card{margin:20px 0 14px;padding:22px 16px;border-radius:16px;background:linear-gradient(145deg,#f6f3ff,#eef5ff);border:1px solid #e4e2f1}
-.name{font-size:24px;font-weight:800;margin:5px 0 10px;overflow-wrap:anywhere}
-.role{display:inline-block;padding:9px 13px;border-radius:30px;background:#e4f4eb;color:#17643b;font-size:13px;font-weight:700}
-.meta{margin-top:17px;line-height:1.8;font-size:13px}.id{font-weight:700;letter-spacing:1px;color:#43318b}
-.valid{font-weight:700;margin-top:10px}.credit{font-size:11px;color:#647084;line-height:1.6;margin-top:18px}
-.state{padding:24px;color:#647084;line-height:1.6}.small{font-size:11px;color:#98a1b0;margin-top:16px}
-</style>
-</head>
-<body>
-<main class="wrap">
-  <img class="banner" src="./anveshan-banner.webp" alt="ANVESHAN SITEX event banner">
-  <section class="body">
-    <div class="kicker">OFFICIAL EVENT IDENTITY</div>
-    <h1>ANVESHAN 2026–27</h1>
-    <div class="sub">Tech-Management Fest · Siliguri Institute of Technology</div>
-    <div id="result" class="state">Verifying event identity…</div>
-    <div class="small">This page displays public event identity information only. Food coupon redemption is handled separately by the official scanner.</div>
-  </section>
-</main>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#eef3f8;color:#172033}
+main{max-width:480px;margin:24px auto;padding:0 14px}.card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px #0b24401a}
+.banner{width:100%;display:block;max-height:190px;object-fit:cover;background:#123b68}.content{padding:22px}
+.brand{color:#1769aa;font-weight:700;font-size:12px;letter-spacing:1.2px}h1{margin:8px 0 4px;font-size:25px}
+.subtitle{color:#64748b;margin:0 0 18px}.id{background:#eff6ff;border:1px dashed #93c5fd;border-radius:10px;padding:12px;text-align:center;font-weight:700;letter-spacing:1px}
+.pill{display:inline-block;margin:14px 0 6px;padding:7px 12px;border-radius:30px;background:#dcfce7;color:#166534;font-weight:700;font-size:12px}
+dl{display:grid;grid-template-columns:110px 1fr;gap:10px;margin:16px 0}dt{color:#64748b;font-size:13px}dd{margin:0;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.note{font-size:12px;line-height:1.55;color:#64748b;margin-top:18px}.state{padding:18px;text-align:center;color:#475569}
+footer{text-align:center;color:#64748b;font-size:11px;padding:16px}
+</style></head><body><main><article class="card">
+<img class="banner" src="anveshan-banner.webp" alt="ANVESHAN event banner" onerror="this.style.display='none'">
+<div class="content"><div class="brand">SILIGURI INSTITUTE OF TECHNOLOGY</div><h1>ANVESHAN 2026–27</h1>
+<p class="subtitle">Digital Event Identity Card</p><div id="state" class="state">Verifying identity QR…</div>
+<section id="identity" hidden><div id="memberRole" class="pill"></div><h2 id="personName"></h2><div id="personId" class="id"></div>
+<dl><dt>Department</dt><dd id="department">—</dd><dt>Semester</dt><dd id="semester">—</dd>
+<dt>Valid dates</dt><dd id="validity">—</dd><dt>Institution</dt><dd>Siliguri Institute of Technology</dd></dl>
+<p class="note">This card displays the basic identity record linked to this QR. Food redemption is handled separately by an authorized event volunteer.</p></section>
+</div></article><footer>Initiative, Department of Electrical Engineering, SIT<br>Developed by Manish Kumar Roy &amp; Dr. Subhajit Roy</footer></main>
 <script>
-const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_EXEC_URL_HERE";
-const id = (new URLSearchParams(location.search).get("id") || "").trim().toUpperCase();
-const result = document.getElementById("result");
-function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function show(data){
-  if(!data || !data.ok){result.textContent=(data&&data.message)||"Identity could not be verified.";return;}
-  result.className="";
-  result.innerHTML = `
-    <div class="card">
-      <div class="name">${escapeHTML(data.name)}</div>
-      <div class="role">${escapeHTML(data.role)}</div>
-      <div class="meta">
-        <div>${escapeHTML(data.institution)}</div>
-        <div class="id">${escapeHTML(data.id)}</div>
-        <div>${escapeHTML(data.event)}</div>
-        <div class="valid">Valid: ${escapeHTML(data.validity)}</div>
-      </div>
-    </div>
-    <div class="credit">${escapeHTML(data.credit)}<br>${escapeHTML(data.department)}</div>`;
-}
+const APPS_SCRIPT_WEB_APP_URL='PASTE_YOUR_APPS_SCRIPT_WEB_APP_EXEC_URL_HERE';
+function fail(m){document.getElementById('state').textContent=m;}
 function loadIdentity(){
-  if(!/^STU-\d{4}$|^FAC-\d{4}$/.test(id)){result.textContent="Invalid identity link.";return;}
-  if(API_URL.includes("PASTE_YOUR")){result.textContent="Identity service is not configured yet.";return;}
-  const callback="identityCallback";
-  window[callback]=show;
-  const script=document.createElement("script");
-  script.src=API_URL+"?action=identity&id="+encodeURIComponent(id)+"&callback="+callback+"&_="+Date.now();
-  script.onerror=()=>{result.textContent="Unable to connect to the identity service. Please try again.";};
-  document.body.appendChild(script);
+ const params=new URLSearchParams(location.search);
+ const id=(params.get('id')||'').trim().toUpperCase();
+ const token=(params.get('t')||'').trim();
+ if(!/^(STU-\d{4}|STF-\d{4})$/.test(id)||!token){fail('Invalid or incomplete identity QR code.');return;}
+ if(!APPS_SCRIPT_WEB_APP_URL.endsWith('/exec')){fail('Identity service is not configured yet.');return;}
+ window.identityCallback=function(r){
+  delete window.identityCallback;
+  if(!r||!r.ok||!r.identity){fail(r&&r.message?r.message:'Identity record not found.');return;}
+  const p=r.identity;document.getElementById('identity').hidden=false;document.getElementById('state').hidden=true;
+  document.getElementById('personName').textContent=p.name||'';
+  document.getElementById('personId').textContent=p.id||id;
+  document.getElementById('department').textContent=p.department||'—';
+  document.getElementById('semester').textContent=p.semester||'—';
+  document.getElementById('validity').textContent=(p.validFrom||'')+(p.validTo&&p.validTo!==p.validFrom?' to '+p.validTo:'');
+  document.getElementById('memberRole').textContent=p.personType==='STUDENT'?'Proud Student Member':'Faculty / Staff Coordinator';
+ };
+ const s=document.createElement('script');
+ s.src=APPS_SCRIPT_WEB_APP_URL+'?action=identity&id='+encodeURIComponent(id)+'&t='+encodeURIComponent(token)+'&callback=identityCallback';
+ s.onerror=()=>fail('Could not connect to the identity service. Try again later.');
+ document.head.appendChild(s);
 }
 loadIdentity();
-</script>
-</body>
-</html>
+</script></body></html>
