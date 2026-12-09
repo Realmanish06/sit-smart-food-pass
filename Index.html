@@ -1,0 +1,589 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIT SMART FOOD PASS 2026</title>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #f2f5f9;
+      color: #172033;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 20px auto;
+      padding: 24px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      font-size: 23px;
+      margin-bottom: 5px;
+    }
+
+    .subtitle {
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+
+    #reader {
+      width: 100%;
+      max-width: 400px;
+      margin: 15px auto;
+      overflow: hidden;
+      border-radius: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      margin: 7px;
+    }
+
+    #startButton {
+      background: #1769e0;
+      color: white;
+    }
+
+    #stopButton {
+      background: #e5eaf1;
+      color: #172033;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 18px;
+      padding: 15px;
+      border-radius: 10px;
+      background: #eef2f7;
+      font-size: 14px;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+
+    .success {
+      background: #dcfce7 !important;
+      color: #166534;
+    }
+
+    .failure {
+      background: #fee2e2 !important;
+      color: #991b1b;
+    }
+
+    .waiting {
+      background: #fef3c7 !important;
+      color: #92400e;
+    }
+
+    .connection {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 12px;
+    }
+
+    .footer {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 22px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>SIT SMART FOOD PASS 2026</h1>
+    <div class="subtitle">QR Code Food Redemption Scanner</div>
+
+    <div id="reader"></div>
+
+    <button id="startButton" onclick="startCamera()">
+      Start Camera
+    </button>
+
+    <button id="stopButton" onclick="stopCamera()">
+      Stop Camera
+    </button>
+
+    <div id="status">
+      Initializing scanner connection...
+    </div>
+
+    <div class="connection" id="connectionStatus">
+      Connecting to main dashboard...
+    </div>
+
+    <div class="footer">
+      SIT | Smart Food Pass 2026
+    </div>
+
+  </div>
+
+<script>
+
+  // -----------------------------------
+  // CONFIGURATION
+  // -----------------------------------
+
+  const QR_PATTERN = /^(STU-\d{4}|FAC-\d{4}|DEMO-\d{3})$/;
+
+  let qrScanner = null;
+  let cameraRunning = false;
+  let waitingForResult = false;
+  let parentConnected = false;
+
+  const startButton = document.getElementById("startButton");
+  const stopButton = document.getElementById("stopButton");
+  const statusBox = document.getElementById("status");
+  const connectionStatus = document.getElementById("connectionStatus");
+
+
+  // -----------------------------------
+  // STATUS DISPLAY
+  // -----------------------------------
+
+  function showStatus(message, type = "") {
+    statusBox.className = "";
+
+    if (type) {
+      statusBox.classList.add(type);
+    }
+
+    statusBox.innerHTML = message;
+  }
+
+
+  // -----------------------------------
+  // PARENT WINDOW CONNECTION
+  // -----------------------------------
+
+  function sendHandshake() {
+
+    if (!window.opener || window.opener.closed) {
+
+      connectionStatus.textContent =
+        "Main dashboard not detected. Open scanner from the dashboard.";
+
+      return;
+    }
+
+    window.opener.postMessage({
+      type: "SIT_FOOD_SCANNER_READY"
+    }, "*");
+  }
+
+
+  function setConnected() {
+
+    parentConnected = true;
+
+    connectionStatus.textContent =
+      "Connected successfully to the main dashboard.";
+
+    showStatus(
+      "Scanner connected. Press Start Camera.",
+      "success"
+    );
+  }
+
+
+  // Send handshake until parent confirms.
+  sendHandshake();
+
+  const handshakeTimer = setInterval(function() {
+
+    if (!parentConnected) {
+      sendHandshake();
+    } else {
+      clearInterval(handshakeTimer);
+    }
+
+  }, 1500);
+
+
+  // -----------------------------------
+  // CAMERA CONFIGURATION
+  // -----------------------------------
+
+  const cameraSettings = {
+    fps: 12,
+
+    qrbox: {
+      width: 250,
+      height: 250
+    },
+
+    aspectRatio: 1.0
+  };
+
+
+  // -----------------------------------
+  // START BACK CAMERA
+  // -----------------------------------
+
+  async function startCamera() {
+
+    if (!parentConnected) {
+
+      showStatus(
+        "Waiting for connection to the main dashboard.",
+        "waiting"
+      );
+
+      return;
+    }
+
+    if (cameraRunning) return;
+
+    try {
+
+      if (!qrScanner) {
+        qrScanner = new Html5Qrcode("reader");
+      }
+
+      startButton.disabled = true;
+
+      showStatus(
+        "Starting rear camera...",
+        "waiting"
+      );
+
+
+      // FIRST PRIORITY: BACK CAMERA
+      try {
+
+        await qrScanner.start(
+          { facingMode: "environment" },
+          cameraSettings,
+          onScanSuccess,
+          onScanFailure
+        );
+
+      } catch (rearCameraError) {
+
+        console.warn(
+          "Rear camera preference failed. Trying camera list:",
+          rearCameraError
+        );
+
+
+        // FALLBACK: FIND REAR CAMERA BY LABEL
+        const cameras = await Html5Qrcode.getCameras();
+
+        if (!cameras || cameras.length === 0) {
+          throw new Error("No camera detected.");
+        }
+
+        let selectedCamera = cameras.find(camera =>
+          /back|rear|environment|world/i.test(camera.label)
+        );
+
+        // If labels are unavailable, try the last camera.
+        if (!selectedCamera) {
+          selectedCamera = cameras[cameras.length - 1];
+        }
+
+        await qrScanner.start(
+          selectedCamera.id,
+          cameraSettings,
+          onScanSuccess,
+          onScanFailure
+        );
+      }
+
+
+      cameraRunning = true;
+      waitingForResult = false;
+
+      startButton.textContent = "Camera Running";
+      startButton.disabled = true;
+
+      showStatus(
+        "Rear camera active. Scan a food pass QR code.",
+        "success"
+      );
+
+    } catch (error) {
+
+      cameraRunning = false;
+      startButton.disabled = false;
+      startButton.textContent = "Start Camera";
+
+      showStatus(
+        "Camera error: " +
+        escapeHTML(error.message || String(error)),
+        "failure"
+      );
+    }
+  }
+
+
+  // -----------------------------------
+  // QR SCAN FAILURE CALLBACK
+  // -----------------------------------
+
+  function onScanFailure(error) {
+    // Normal while camera searches for QR codes.
+  }
+
+
+  // -----------------------------------
+  // QR SCAN SUCCESS CALLBACK
+  // -----------------------------------
+
+  async function onScanSuccess(decodedText) {
+
+    if (waitingForResult) return;
+
+    const rawValue = String(decodedText || "").trim();
+    let couponId = rawValue;
+
+    // Accept both old plain-ID QR codes and new identity URLs.
+    try {
+      if (/^https?:\\/\\//i.test(rawValue)) {
+        const scannedUrl = new URL(rawValue);
+        couponId =
+          scannedUrl.searchParams.get("id") ||
+          scannedUrl.searchParams.get("qr") ||
+          scannedUrl.pathname.split("/").filter(Boolean).pop() ||
+          "";
+      }
+    } catch (error) {
+      couponId = rawValue;
+    }
+
+    couponId = String(couponId).trim().toUpperCase();
+
+    // Validate the extracted ID before sending it to the existing redemption flow.
+    if (!QR_PATTERN.test(couponId)) {
+
+      showStatus(
+        "Invalid QR Code.<br>Unrecognized Food Pass ID: " +
+        escapeHTML(couponId),
+        "failure"
+      );
+
+      return;
+    }
+
+
+    if (!window.opener || window.opener.closed) {
+
+      showStatus(
+        "Main dashboard connection lost. Reopen the scanner from the dashboard.",
+        "failure"
+      );
+
+      return;
+    }
+
+
+    waitingForResult = true;
+
+    showStatus(
+      "QR detected: <b>" + escapeHTML(couponId) +
+      "</b><br>Checking redemption status...",
+      "waiting"
+    );
+
+    startButton.textContent = "Processing...";
+    startButton.disabled = true;
+
+
+    // Pause camera during server processing.
+    try {
+
+      if (qrScanner && cameraRunning) {
+        qrScanner.pause(true);
+      }
+
+    } catch (error) {
+      console.warn("Camera pause:", error);
+    }
+
+
+    // Send QR ID to Apps Script.
+    window.opener.postMessage({
+
+      type: "SIT_FOOD_COUPON_SCAN",
+      couponId: couponId
+
+    }, "*");
+  }
+
+
+  // -----------------------------------
+  // RECEIVE RESPONSE FROM PARENT
+  // -----------------------------------
+
+  window.addEventListener("message", function(event) {
+
+    // Accept only messages from opener.
+    if (event.source !== window.opener) return;
+
+    const data = event.data || {};
+
+
+    // Parent connection acknowledgement.
+    if (data.type === "SIT_FOOD_PARENT_ACK") {
+
+      setConnected();
+      return;
+    }
+
+
+    if (data.type !== "SIT_FOOD_REDEMPTION_RESULT") return;
+
+
+    const status = String(data.status || "").toUpperCase();
+
+    const isSuccess = status === "SUCCESS";
+
+    const resultType = isSuccess
+      ? "success"
+      : "failure";
+
+
+    let message = "<b>" +
+      escapeHTML(data.message || "Redemption response received.") +
+      "</b>";
+
+
+    if (data.name) {
+      message += "<br>Name: " + escapeHTML(data.name);
+    }
+
+    if (data.personType) {
+      message += "<br>Category: " + escapeHTML(data.personType);
+    }
+
+    if (data.foodPreference) {
+      message += "<br>Food: " + escapeHTML(data.foodPreference);
+    }
+
+    if (data.eventDate) {
+      message += "<br>Date: " + escapeHTML(data.eventDate);
+    }
+
+    if (data.time) {
+      message += "<br>Time: " + escapeHTML(data.time);
+    }
+
+    if (data.couponId) {
+      message += "<br>QR ID: " + escapeHTML(data.couponId);
+    }
+
+
+    showStatus(message, resultType);
+
+    waitingForResult = false;
+
+
+    // Resume camera for next QR.
+    if (cameraRunning && qrScanner) {
+
+      try {
+
+        qrScanner.resume();
+
+        startButton.textContent = "Camera Running";
+        startButton.disabled = true;
+
+      } catch (error) {
+
+        console.error("Camera resume:", error);
+
+        startButton.textContent = "Restart Camera";
+        startButton.disabled = false;
+      }
+
+    } else {
+
+      startButton.textContent = "Start Camera";
+      startButton.disabled = false;
+    }
+
+  });
+
+
+  // -----------------------------------
+  // STOP CAMERA
+  // -----------------------------------
+
+  async function stopCamera() {
+
+    if (!qrScanner || !cameraRunning) {
+      return;
+    }
+
+    try {
+
+      await qrScanner.stop();
+
+      cameraRunning = false;
+      waitingForResult = false;
+
+      startButton.textContent = "Start Camera";
+      startButton.disabled = false;
+
+      showStatus("Camera stopped.");
+
+    } catch (error) {
+
+      showStatus(
+        "Unable to stop camera: " +
+        escapeHTML(error.message || String(error)),
+        "failure"
+      );
+    }
+  }
+
+
+  // -----------------------------------
+  // HTML ESCAPE
+  // -----------------------------------
+
+  function escapeHTML(value) {
+
+    return String(value).replace(/[&<>"']/g, function(character) {
+
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[character];
+
+    });
+  }
+
+</script>
+
+</body>
+</html>
