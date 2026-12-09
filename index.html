@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SIT Smart Food Pass — Live Scanner</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f1f5f9;color:#172033}
+header{background:#123b68;color:white;padding:20px 14px;text-align:center}
+header h1{margin:0;font-size:21px}
+header p{margin:7px 0 0;color:#dbeafe;font-size:13px}
+main{max-width:620px;margin:18px auto;padding:0 13px 28px}
+.card{background:white;border-radius:13px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #0000000d}
+h2{margin:0 0 12px;font-size:18px}
+#reader{width:100%;overflow:hidden;border-radius:10px}
+.status{padding:13px;border-radius:9px;background:#eff6ff;color:#1e3a8a;line-height:1.5;overflow-wrap:anywhere}
+.success{background:#dcfce7;color:#166534}
+.failure{background:#fee2e2;color:#991b1b}
+button{width:100%;border:0;border-radius:8px;padding:13px;margin-top:10px;background:#475569;color:white;font-weight:bold;font-size:15px}
+button.primary{background:#1769aa}
+button:disabled{opacity:.5}
+.small{color:#64748b;font-size:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<header><h1>SIT SMART FOOD PASS 2026</h1><p>Real-Time Volunteer QR Scanner</p></header>
+<main><section class="card">
+<h2>Live QR Camera</h2>
+<div id="reader"></div>
+<div id="status" class="status" style="margin-top:13px">Connecting to the volunteer page...</div>
+<button id="startBtn" class="primary" type="button">Start Camera</button>
+<button id="stopBtn" type="button" disabled>Stop Camera</button>
+<p class="small">Keep the original Google Apps Script volunteer page open in another tab. Coupon validation and redemption are performed by that page. After each result, press Scan Next QR when ready for the next participant.</p>
+</section></main>
+<script>
+let qrScanner=null,cameraRunning=false,cameraStarting=false,waitingForResult=false,scannerPausedForNext=false;
+const statusBox=document.getElementById('status'),startButton=document.getElementById('startBtn'),stopButton=document.getElementById('stopBtn');
+function showStatus(message,type){statusBox.textContent=message;statusBox.className='status'+(type?' '+type:'');}
+function extractCouponId(raw){
+  let value=String(raw||'').replace(/^\uFEFF/,'').trim();
+  try{if(/^https?:\/\//i.test(value)){const u=new URL(value);value=u.searchParams.get('id')||value;}}catch(e){}
+  value=String(value).trim().toUpperCase();
+  return /^(STU-\d{4}|FAC-\d{4}|STF-\d{4}|DEMO-\d{3})$/.test(value)?value:'';
+}
+function sendCouponToParent(couponId){
+  if(!window.opener||window.opener.closed){showStatus('Volunteer page is not connected. Close this tab and reopen the scanner from Apps Script.','failure');return false;}
+  window.opener.postMessage({type:'SIT_FOOD_COUPON_SCAN',couponId:couponId},'*');
+  showStatus('QR detected: '+couponId+'. Verifying coupon...','');return true;
+}
+async function startCamera(){
+  if(cameraRunning && scannerPausedForNext && qrScanner){
+    try{
+      waitingForResult=false;scannerPausedForNext=false;
+      qrScanner.resume();
+      startButton.textContent='Camera Running';startButton.disabled=true;
+      showStatus('Ready. Scan the next participant coupon.','success');
+    }catch(e){showStatus('Could not resume camera. Press Stop Camera, then Start Camera.','failure');}
+    return;
+  }
+  if(cameraRunning||cameraStarting)return;
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){showStatus('Camera access requires HTTPS and a supported browser. Open this GitHub Pages scanner directly in Chrome.','failure');return;}
+  if(typeof Html5Qrcode==='undefined'){showStatus('QR library did not load. Check your internet connection and refresh.','failure');return;}
+  cameraStarting=true;startButton.disabled=true;
+  try{
+    qrScanner=new Html5Qrcode('reader');
+    await qrScanner.start({facingMode:'environment'},{
+      fps:15,
+      qrbox:function(w,h){const size=Math.floor(Math.min(w,h)*0.78);return {width:size,height:size};},
+      aspectRatio:1.0
+    },function(decodedText){
+      if(waitingForResult)return;
+      const couponId=extractCouponId(decodedText);
+      if(!couponId){
+        waitingForResult=true;
+        try{qrScanner.pause(true);}catch(e){}
+        scannerPausedForNext=true;startButton.textContent='Scan Next QR';startButton.disabled=false;
+        showStatus('This QR is not a recognized SIT food coupon. Press Scan Next QR to continue.','failure');
+        return;
+      }
+      waitingForResult=true;
+      try{qrScanner.pause(true);}catch(e){}
+      scannerPausedForNext=true;startButton.textContent='Please wait...';startButton.disabled=true;
+      if(!sendCouponToParent(couponId)){
+        waitingForResult=false;startButton.textContent='Retry Scan';startButton.disabled=false;
+      }
+    },function(){});
+    cameraRunning=true;stopButton.disabled=false;startButton.textContent='Camera Running';startButton.disabled=true;
+    showStatus('Camera is live. Point it at a student, faculty/staff, or demo food-pass QR code.','success');
+  }catch(error){
+    qrScanner=null;cameraRunning=false;
+    showStatus('Could not start camera: '+(error&&error.message?error.message:error),'failure');
+  }finally{cameraStarting=false;if(!cameraRunning)startButton.disabled=false;}
+}
+async function stopCamera(){
+  const old=qrScanner;qrScanner=null;cameraRunning=false;waitingForResult=false;scannerPausedForNext=false;
+  stopButton.disabled=true;startButton.disabled=false;startButton.textContent='Start Camera';
+  if(old){try{await old.stop();}catch(e){}try{old.clear();}catch(e){}}
+  showStatus('Camera stopped.','');
+}
+window.addEventListener('message',function(event){
+  if(event.source!==window.opener)return;
+  const data=event.data||{};if(data.type!=='SIT_FOOD_REDEMPTION_RESULT')return;
+  let message=data.message|| (data.ok?'Coupon accepted.':'Coupon rejected.');
+  if(data.foodPreference)message+=' | FOOD: '+data.foodPreference;
+  if(data.personType)message+=' | '+data.personType;
+  if(data.time)message+=' | '+data.time;
+  const accepted=data.status==='SUCCESS';
+  showStatus(message+(data.couponId?' — '+data.couponId:''),accepted?'success':'failure');
+  waitingForResult=false;
+  scannerPausedForNext=!!cameraRunning;
+  if(cameraRunning&&qrScanner){startButton.textContent='Scan Next QR';startButton.disabled=false;}
+});
+startButton.addEventListener('click',startCamera);stopButton.addEventListener('click',stopCamera);
+if(window.opener&&!window.opener.closed)showStatus('Connected to the volunteer page. Press Start Camera.','success');
+else showStatus('Open this scanner using the button on the Apps Script volunteer page. Open the scanner from the GitHub Pages volunteer dashboard.','failure');
+window.addEventListener('beforeunload',function(){if(qrScanner&&cameraRunning){try{qrScanner.stop();}catch(e){}}});
+</script>
+</body>
+</html>
